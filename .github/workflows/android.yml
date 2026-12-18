@@ -1,0 +1,88 @@
+name: Android CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]       # v0.1.0 gibi bir etiket atınca imzalı APK + SHA-256 yayınlanır
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write    # yalnızca GitHub Release oluşturmak için
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      # Projede gradle wrapper yoksa bu sürüm kullanılır (AGP 8.7 için en az 8.9).
+      # Wrapper'ı depoya eklerseniz bu satırı silip "gradle" yerine "./gradlew" yazabilirsiniz.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      # Vosk Türkçe modeli depoda tutulmuyor (.gitignore); derleme sırasında indirilir.
+      - name: Vosk modeli önbelleği
+        id: vosk-cache
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/model-tr
+          key: vosk-model-small-tr-0.3
+
+      - name: Vosk modelini indir
+        if: steps.vosk-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o model.zip https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip
+          unzip -q model.zip
+          mkdir -p app/src/main/assets/model-tr
+          cp -r vosk-model-small-tr-0.3/* app/src/main/assets/model-tr/
+          rm -rf model.zip vosk-model-small-tr-0.3
+
+      - name: Debug APK derle
+        run: gradle assembleDebug --stacktrace
+
+      - name: Debug APK'yı yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
+      # ---- Yalnızca v* etiketlerinde: imzalı sürüm ----
+      - name: Release APK derle
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: gradle assembleRelease --stacktrace
+
+      - name: APK'yı imzala ve özet (SHA-256) üret
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          OUT="DolandiriciKoruma-${GITHUB_REF_NAME}.apk"
+          "$BT/zipalign" -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+          "$BT/apksigner" sign --ks release.jks \
+            --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
+            --out "$OUT" aligned.apk
+          "$BT/apksigner" verify "$OUT"
+          sha256sum "$OUT" > "$OUT.sha256"
+          rm -f release.jks aligned.apk
+
+      - name: GitHub Release oluştur
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            DolandiriciKoruma-*.apk
+            DolandiriciKoruma-*.apk.sha256
