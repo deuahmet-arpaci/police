@@ -52,3 +52,11 @@ Eşikler ve ağırlıklar örnektir. Gerçek verilerle ayarlayın.
 - MP3/OGG referans ses desteği (şimdi yalnızca 16 bit PCM WAV)
 - Uygulama içi güncelleme kontrolü + imza doğrulama
 - Birim testleri: `KeywordMatcher`, `RiskEngine` (Android gerektirmez)
+
+## GitHub Actions (CI)
+`.github/workflows/android.yml` her push/PR'da debug APK derler (Vosk modelini kendisi indirir).
+`v0.1.0` gibi bir etiket atınca imzalı APK ve SHA-256 dosyasını GitHub Release'e koyar.
+Gerekli depo gizlileri (Settings > Secrets and variables > Actions):
+`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+Anahtar üretme: `keytool -genkeypair -v -keystore release.jks -alias koruma -keyalg RSA -keysize 4096 -validity 10000`
+Base64: `base64 -w0 release.jks` (çıktıyı KEYSTORE_BASE64 olarak kaydedin; release.jks dosyasını depoya EKLEMEYİN).

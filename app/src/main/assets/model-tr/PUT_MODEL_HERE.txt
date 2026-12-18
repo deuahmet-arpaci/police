@@ -1,0 +1,2 @@
+vosk-model-small-tr-0.3 arşivini açın ve içindeki dosyaları (am, conf, graph, ivector ...)
+bu klasöre kopyalayın. Ayrıntı için README.md.
