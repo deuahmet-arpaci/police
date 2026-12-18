@@ -21,7 +21,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # Android SDK, GitHub'ın Ubuntu sunucusunda hazır gelir; yalnızca lisansları kabul ediyoruz.
+      - name: Android SDK lisanslarını kabul et
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       # Projede gradle wrapper yoksa bu sürüm kullanılır (AGP 8.7 için en az 8.9).
       # Wrapper'ı depoya eklerseniz bu satırı silip "gradle" yerine "./gradlew" yazabilirsiniz.
