@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+app/src/main/assets/model-tr/*
+!app/src/main/assets/model-tr/PUT_MODEL_HERE.txt
+app/src/main/assets/yamnet.tflite
